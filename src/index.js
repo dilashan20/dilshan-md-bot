@@ -18,6 +18,8 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(rootDir, "../public");
 const sessions = new Map();
 const ipWindows = new Map();
+const SESSION_IDLE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const RATE_WINDOW_MS = 60 * 60 * 1000;
 
 function sendJson(response, status, data, extraHeaders = {}) {
   response.writeHead(status, {
@@ -25,6 +27,8 @@ function sendJson(response, status, data, extraHeaders = {}) {
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
+    "x-frame-options": "DENY",
+    "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
     ...extraHeaders
   });
   response.end(JSON.stringify(data));
@@ -33,7 +37,8 @@ function sendJson(response, status, data, extraHeaders = {}) {
 function readCookie(request, name) {
   const raw = request.headers.cookie || "";
   const item = raw.split(";").map((part) => part.trim()).find((part) => part.startsWith(name + "="));
-  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+  if (!item) return "";
+  try { return decodeURIComponent(item.slice(name.length + 1)); } catch { return ""; }
 }
 
 function validSessionId(value) {
@@ -48,7 +53,7 @@ function rateAllowed(request) {
   const ip = clientIp(request);
   const now = Date.now();
   const current = ipWindows.get(ip);
-  if (!current || now - current.startedAt > 60 * 60 * 1000) {
+  if (!current || now - current.startedAt > RATE_WINDOW_MS) {
     ipWindows.set(ip, { startedAt: now, count: 1 });
     return true;
   }
@@ -61,6 +66,7 @@ function getSession(id) {
   if (!session) {
     session = {
       id,
+      createdAt: Date.now(),
       status: "idle",
       qr: null,
       phone: null,
@@ -114,6 +120,7 @@ async function startUserBot(session) {
     sock.ev.on("creds.update", saveCreds);
 
     sock.ev.on("connection.update", async (update) => {
+      if (session.socket !== sock) return;
       const { connection, lastDisconnect, qr } = update;
       if (qr) {
         try {
@@ -168,7 +175,7 @@ async function startUserBot(session) {
     });
 
     sock.ev.on("messages.upsert", async ({ messages, type }) => {
-      if (type !== "notify") return;
+      if (session.socket !== sock || type !== "notify") return;
       for (const message of messages) {
         if (!message.message || message.key.fromMe) continue;
         const chat = message.key.remoteJid || "";
@@ -198,6 +205,9 @@ async function startUserBot(session) {
 }
 
 async function disconnectSession(session) {
+  if (session.startPromise) {
+    try { await session.startPromise; } catch {}
+  }
   if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
   session.reconnectTimer = null;
   session.closing = true;
@@ -244,6 +254,9 @@ const server = http.createServer(async (request, response) => {
         }
         id = randomBytes(32).toString("hex");
       }
+      if (!sessions.has(id) && sessions.size >= config.maxSessions) {
+        return sendJson(response, 503, { error: "The service is currently full. Please try again later." });
+      }
       const session = getSession(id);
       const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
       return sendJson(response, 200, { name: config.botName, ...publicState(session) }, {
@@ -262,10 +275,16 @@ const server = http.createServer(async (request, response) => {
         return sendJson(response, 200, publicState(session));
       }
 
-      if (request.headers.origin) {
-        const origin = new URL(request.headers.origin).host;
-        if (origin !== request.headers.host) {
-          return sendJson(response, 403, { error: "Cross-origin request blocked." });
+      if (method === "POST") {
+        const originHeader = request.headers.origin;
+        if (!originHeader || new URL(originHeader).host !== request.headers.host) {
+          return sendJson(response, 403, { error: "A same-origin request is required." });
+        }
+        if (request.headers["sec-fetch-site"] === "cross-site") {
+          return sendJson(response, 403, { error: "Cross-site request blocked." });
+        }
+        if (!String(request.headers["content-type"] || "").toLowerCase().startsWith("application/json")) {
+          return sendJson(response, 415, { error: "Content-Type must be application/json." });
         }
       }
 
@@ -296,7 +315,8 @@ const server = http.createServer(async (request, response) => {
         "cache-control": "no-cache",
         "x-content-type-options": "nosniff",
         "referrer-policy": "same-origin",
-        "x-frame-options": "DENY"
+        "x-frame-options": "DENY",
+        "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
       });
       return response.end(html);
     }
@@ -311,11 +331,31 @@ const server = http.createServer(async (request, response) => {
 });
 
 await mkdir(config.sessionDir, { recursive: true });
+
+const cleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [id, session] of sessions) {
+    if (session.status === "connected" || now - session.lastActivity < SESSION_IDLE_TTL_MS) continue;
+    if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
+    session.reconnectTimer = null;
+    session.closing = true;
+    try { session.socket?.end(undefined); } catch {}
+    session.socket = null;
+    session.qr = null;
+    sessions.delete(id);
+  }
+  for (const [ip, window] of ipWindows) {
+    if (now - window.startedAt > RATE_WINDOW_MS) ipWindows.delete(ip);
+  }
+}, 10 * 60 * 1000);
+cleanupTimer.unref();
+
 server.listen(config.port, "0.0.0.0", () => {
   console.log(config.botName + " web panel listening on port " + config.port);
 });
 
 process.on("SIGINT", () => {
+  clearInterval(cleanupTimer);
   for (const session of sessions.values()) {
     if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
     try { session.socket?.end(undefined); } catch {}
