@@ -58,6 +58,18 @@ export async function useEncryptedAuthState(folder) {
 
   const filePathFor = (name) => path.join(folder, safeFileName(name));
 
+  const persistEncrypted = async (filePath, value) => {
+    const json = JSON.stringify(value, BufferJSON.replacer);
+    const encrypted = encrypt(json, key);
+    const temporaryPath = filePath + "." + randomBytes(8).toString("hex") + ".tmp";
+    try {
+      await writeFile(temporaryPath, encrypted, { encoding: "utf8", mode: 0o600, flag: "wx" });
+      await rename(temporaryPath, filePath);
+    } finally {
+      await rm(temporaryPath, { force: true }).catch(() => {});
+    }
+  };
+
   const readData = async (name) => {
     const filePath = filePathFor(name);
     return withFileLock(filePath, async () => {
@@ -68,24 +80,24 @@ export async function useEncryptedAuthState(folder) {
         if (error.code === "ENOENT") return null;
         throw error;
       }
-      const json = decrypt(payload, key);
-      return JSON.parse(json, BufferJSON.reviver);
+      if (payload.startsWith(FORMAT_VERSION + ".")) {
+        return JSON.parse(decrypt(payload, key), BufferJSON.reviver);
+      }
+      // Migrate valid legacy Baileys JSON records to encrypted storage on first read.
+      let legacyValue;
+      try {
+        legacyValue = JSON.parse(payload, BufferJSON.reviver);
+      } catch {
+        throw new Error("Authentication record is neither valid encrypted data nor valid legacy JSON.");
+      }
+      await persistEncrypted(filePath, legacyValue);
+      return legacyValue;
     });
   };
 
   const writeData = async (value, name) => {
     const filePath = filePathFor(name);
-    return withFileLock(filePath, async () => {
-      const json = JSON.stringify(value, BufferJSON.replacer);
-      const encrypted = encrypt(json, key);
-      const temporaryPath = filePath + "." + randomBytes(8).toString("hex") + ".tmp";
-      try {
-        await writeFile(temporaryPath, encrypted, { encoding: "utf8", mode: 0o600, flag: "wx" });
-        await rename(temporaryPath, filePath);
-      } finally {
-        await rm(temporaryPath, { force: true }).catch(() => {});
-      }
-    });
+    return withFileLock(filePath, () => persistEncrypted(filePath, value));
   };
 
   const deleteData = async (name) => {
