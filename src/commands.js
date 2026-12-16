@@ -1,4 +1,6 @@
-import { config, isOwner } from "./config.js";
+import { config } from "./config.js";
+
+const numberFromJid = (jid = "") => jid.split("@")[0].split(":")[0];
 
 const menuText = () => [
   "╭━━〔 🤖 " + config.botName + " 〕━━╮",
@@ -8,7 +10,7 @@ const menuText = () => [
   "┃  .alive  - Check bot status",
   "┃  .owner  - Show bot owner",
   "┃  .about  - About this bot",
-  "┃  .tagall - Mention group members (owner)",
+  "┃  .tagall - Mention group members (your account)",
   "┃",
   "╰━━━━━━━━━━━━━━━━━━━━╯",
   "_Use commands responsibly._"
@@ -18,7 +20,10 @@ export async function handleCommand(sock, message, text, senderJid) {
   const [rawCommand, ...args] = text.trim().split(/\s+/);
   const command = rawCommand.toLowerCase();
   const chat = message.key.remoteJid;
-  const sender = message.key.participant || message.key.remoteJid;
+  const ownerJid = sock.user?.id || "";
+  const ownerNumber = numberFromJid(ownerJid);
+  const senderNumber = numberFromJid(senderJid);
+  const isOwner = Boolean(ownerNumber && senderNumber === ownerNumber);
 
   switch (command) {
     case "menu":
@@ -32,16 +37,16 @@ export async function handleCommand(sock, message, text, senderJid) {
       }, { quoted: message });
     case "owner":
       return sock.sendMessage(chat, {
-        text: config.ownerNumber ? "👑 Bot Owner: @" + config.ownerNumber : "Owner number is not configured yet.",
-        mentions: config.ownerNumber ? [config.ownerNumber + "@s.whatsapp.net"] : []
+        text: ownerNumber ? "👑 Bot Owner: @" + ownerNumber : "Owner number is unavailable.",
+        mentions: ownerNumber ? [ownerJid] : []
       }, { quoted: message });
     case "about":
       return sock.sendMessage(chat, {
-        text: "🤖 " + config.botName + "\nVersion: 1.0.0\nPlatform: Node.js + Baileys\nMode: Multi-device\n\nUnofficial WhatsApp Web client. Use responsibly."
+        text: "🤖 " + config.botName + "\nVersion: 2.0.0\nPlatform: Node.js + Baileys\nMode: Public multi-user QR\n\nUnofficial WhatsApp Web client. Use responsibly."
       }, { quoted: message });
     case "tagall": {
-      if (!isOwner(sender)) {
-        return sock.sendMessage(chat, { text: "⛔ This command is owner-only." }, { quoted: message });
+      if (!isOwner) {
+        return sock.sendMessage(chat, { text: "⛔ This command is available only to the owner of this connected bot." }, { quoted: message });
       }
       if (!chat.endsWith("@g.us")) {
         return sock.sendMessage(chat, { text: "This command works in groups only." }, { quoted: message });
