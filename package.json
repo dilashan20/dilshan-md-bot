@@ -1,7 +1,7 @@
 {
   "name": "dilshan-md-bot",
-  "version": "1.0.0",
-  "description": "DILSHAN MD BOT - WhatsApp multi-device assistant",
+  "version": "2.0.0",
+  "description": "DILSHAN MD BOT - public multi-user WhatsApp QR platform",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
@@ -15,6 +15,6 @@
     "baileys": "7.2.3",
     "dotenv": "^16.4.7",
     "pino": "^9.6.0",
-    "qrcode-terminal": "^0.12.0"
+    "qrcode": "^1.5.4"
   }
 }
