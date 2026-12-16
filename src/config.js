@@ -13,7 +13,7 @@ function positiveInteger(value, fallback, maximum) {
 export const config = {
   botName: process.env.BOT_NAME || "DILSHAN MD BOT",
   prefix: process.env.PREFIX || ".",
-  port: positiveInteger(process.env.PORT, 3000, 65535),
+  port: positiveInteger(process.env.PORT, 8080, 65535),
   sessionDir: process.env.SESSION_DIR || ".sessions",
   maxSessions: positiveInteger(process.env.MAX_SESSIONS, 100, 10000)
 };
