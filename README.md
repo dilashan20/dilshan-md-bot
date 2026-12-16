@@ -1,29 +1,50 @@
 # DILSHAN MD BOT
 
-A WhatsApp multi-device bot built with Node.js and Baileys.
+A public multi-user WhatsApp QR web panel built with Node.js and Baileys.
 
-## V1.0 features
+## V2.0 — Public QR platform
 
-- QR-code WhatsApp pairing
-- Public commands: `.menu`, `.ping`, `.alive`, `.owner`, `.about`
-- Owner-only group command: `.tagall`
-- HTTP health endpoint at `/health`
-- Foundation for local and cloud deployment
+- No account registration or login.
+- Every browser receives a separate anonymous session.
+- Each session generates and displays its own WhatsApp pairing QR.
+- WhatsApp connections, authentication files, and commands are isolated by session.
+- Dashboard shows connection status and provides disconnect controls.
+- Commands: `.menu`, `.ping`, `.alive`, `.owner`, `.about`, and owner-only `.tagall`.
+
+## How users connect
+
+1. Open the website.
+2. Press **Generate QR**.
+3. In WhatsApp, open **Linked devices → Link a device**.
+4. Scan the QR displayed in that browser.
+5. Keep the browser profile private. Its secure session cookie identifies that browser's bot session.
+
+No login means there is no account recovery. If a browser's cookies are cleared or the browser profile is lost, that anonymous dashboard session cannot be recovered. The WhatsApp linked device can be removed from WhatsApp's Linked devices settings.
 
 ## Requirements
 
 - Node.js 20 or newer
-- A separate WhatsApp number is recommended for the bot
-- A computer or cloud service that can keep the Node.js process running
+- A host that can run a persistent Node.js process
+- Persistent disk storage for the `.sessions` directory
+- HTTPS in production (required for secure cookies)
 
 ## Local setup
 
 1. Download this repository.
-2. Install dependencies using `npm install`.
-3. Copy `.env.example` to `.env`.
-4. Set `OWNER_NUMBER` to your WhatsApp number, digits only, including country code.
-5. Start the bot using `npm start`.
-6. Scan the QR code using WhatsApp > Linked devices > Link a device.
+2. Install dependencies with `npm install`.
+3. Copy `.env.example` to `.env` if you need custom settings.
+4. Start the server with `npm start`.
+5. Open `http://localhost:3000` in a browser.
+
+## Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | Web server port |
+| `BOT_NAME` | `DILSHAN MD BOT` | Bot display name |
+| `PREFIX` | `.` | WhatsApp command prefix |
+| `SESSION_DIR` | `.sessions` | Private session storage directory |
+| `MAX_SESSIONS` | `100` | Maximum in-memory browser sessions |
 
 ## Commands
 
@@ -32,24 +53,29 @@ A WhatsApp multi-device bot built with Node.js and Baileys.
 | `.menu` | Show command menu |
 | `.ping` | Check response |
 | `.alive` | Check bot status |
-| `.owner` | Show configured owner |
+| `.owner` | Show the owner of that connected WhatsApp account |
 | `.about` | Show bot information |
-| `.tagall` | Mention group members (owner only) |
+| `.tagall` | Mention group members (only the linked account owner) |
 
-## Security
+## Deployment notes
 
-- Never commit `.env`, `.auth/`, session files, or QR/session credentials.
-- Keep the bot's WhatsApp session private.
-- Do not use the bot for spam, unsolicited bulk messaging, harassment, or privacy-invasive activity.
+- GitHub stores the source code; it does not run the WhatsApp bot server. Deploy this Node.js app to a host that supports persistent processes and persistent disk.
+- Set the start command to `npm start`.
+- Set `NODE_ENV=production` so the session cookie uses the `Secure` flag. Serve the site over HTTPS.
+- Mount persistent storage for `.sessions`. If the host loses this directory, users will need to pair their WhatsApp accounts again.
+- The anonymous browser session is held in a secure HttpOnly cookie. Do not share browser profiles or cookies.
+- This starter version keeps active session metadata in server memory. A process restart stops active sockets; users can reopen the site and press Generate QR to reconnect using their saved session files.
+- Free hosts may sleep, restart, or lack persistent storage. Do not assume 24/7 availability without checking the provider's limits.
+- For a public launch, add stronger abuse prevention, monitoring, storage encryption, and operational limits before inviting large numbers of users.
+
+## Security and responsible use
+
+- Never commit `.env`, `.sessions/`, QR codes, or WhatsApp credentials.
 - Use a separate WhatsApp number where possible.
-- Do not run the same WhatsApp session on the PC and cloud at the same time.
-
-## Cloud deployment notes
-
-Set the start command to `npm start` and configure environment variables in your hosting provider. The host must provide persistent storage for the `.auth` directory; otherwise the bot may require QR pairing again after restarts or redeploys.
-
-Free hosting plans may sleep, restart, or lack persistent storage. Check the provider's current limits before relying on it for 24/7 operation.
+- Do not use this service for spam, unsolicited bulk messaging, harassment, or privacy-invasive activity.
+- Do not run the same WhatsApp session in two server instances.
+- WhatsApp may restrict accounts that violate its terms or misuse automated messaging.
 
 ## Important notice
 
-This project uses Baileys, an unofficial WhatsApp Web client library. It is not affiliated with or endorsed by WhatsApp. Use it responsibly and at your own risk. WhatsApp may restrict accounts that violate its terms or abuse messaging features.
+Baileys is an unofficial WhatsApp Web client library. This project is not affiliated with or endorsed by WhatsApp. Use it responsibly and at your own risk.
