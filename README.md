@@ -33,8 +33,13 @@ No login means there is no account recovery. If a browser's cookies are cleared 
 1. Download this repository.
 2. Install dependencies with `npm install`.
 3. Copy `.env.example` to `.env` if you need custom settings.
-4. Generate a random 32-byte key and encode it as 64 hexadecimal characters.
-5. Put that value in `SESSION_ENCRYPTION_KEY` in your private `.env` file or hosting secrets.
+4. In PowerShell, generate a random 32-byte key:
+   ```powershell
+   $bytes = New-Object byte[] 32
+   [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+   [Convert]::ToHexString($bytes).ToLower()
+   ```
+5. Put the generated 64-character value in `SESSION_ENCRYPTION_KEY` in your private `.env` file or hosting secrets.
 6. Start the server with `npm start`.
 7. Open `http://localhost:3000` in a browser.
 
