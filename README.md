@@ -36,7 +36,7 @@ No login means there is no account recovery. If a browser's cookies are cleared 
 4. Generate a random 32-byte key and encode it as 64 hexadecimal characters.
 5. Put that value in `SESSION_ENCRYPTION_KEY` in your private `.env` file or hosting secrets.
 6. Start the server with `npm start`.
-5. Open `http://localhost:3000` in a browser.
+7. Open `http://localhost:3000` in a browser.
 
 ## Environment variables
 
