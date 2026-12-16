@@ -1,7 +1,6 @@
 import makeWASocket, {
   Browsers,
-  DisconnectReason,
-  useMultiFileAuthState
+  DisconnectReason
 } from "baileys";
 import pino from "pino";
 import QRCode from "qrcode";
@@ -12,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { extractMessageText, handleCommand } from "./commands.js";
+import { useEncryptedAuthState } from "./encrypted-auth-state.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "silent" });
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -106,7 +106,7 @@ async function startUserBot(session) {
 
     const authPath = path.resolve(config.sessionDir, session.id);
     await mkdir(authPath, { recursive: true });
-    const { state, saveCreds } = await useMultiFileAuthState(authPath);
+    const { state, saveCreds } = await useEncryptedAuthState(authPath);
 
     const sock = makeWASocket({
       auth: state,
