@@ -1,6 +1,7 @@
 import makeWASocket, {
   Browsers,
-  DisconnectReason
+  DisconnectReason,
+  makeCacheableSignalKeyStore
 } from "baileys";
 import pino from "pino";
 import QRCode from "qrcode";
@@ -109,7 +110,10 @@ async function startUserBot(session) {
     const { state, saveCreds } = await useEncryptedAuthState(authPath);
 
     const sock = makeWASocket({
-      auth: state,
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, logger)
+      },
       logger,
       browser: Browsers.macOS(config.botName),
       markOnlineOnConnect: false,
