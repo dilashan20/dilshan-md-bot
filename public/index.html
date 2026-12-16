@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b12">
+  <title>DILSHAN MD BOT — QR Connect</title>
+  <style>
+    :root{color-scheme:dark;--bg:#090b12;--panel:#111522;--line:#242b3d;--muted:#9aa4b8;--text:#f5f7fb;--gold:#f3c969;--green:#4bd49b;--red:#ff737d}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#1d2540 0%,var(--bg) 55%);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text);display:flex;align-items:center;justify-content:center;padding:28px 16px}
+    .wrap{width:min(100%,760px)}header{text-align:center;margin-bottom:24px}.mark{width:58px;height:58px;border:1px solid #66552d;border-radius:18px;display:grid;place-items:center;margin:0 auto 14px;color:var(--gold);font-size:25px;background:#1c1a16;box-shadow:0 0 40px #d5a94318}
+    h1{font-size:clamp(25px,5vw,38px);letter-spacing:1.5px;margin:0 0 8px}h1 span{color:var(--gold)}header p{margin:0;color:var(--muted);font-size:14px}
+    .panel{background:linear-gradient(145deg,#151a29,#101421);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,5vw,36px);box-shadow:0 24px 80px #0006}
+    .statusrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--line)}.statuslabel{font-size:13px;color:var(--muted)}.status{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700}.dot{width:8px;height:8px;border-radius:50%;background:#8b93a5}.status.connected{color:var(--green)}.status.connected .dot{background:var(--green);box-shadow:0 0 12px var(--green)}.status.qr{color:var(--gold)}.status.qr .dot{background:var(--gold)}
+    .content{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;padding:28px 0}.qrbox{min-height:290px;background:#fff;border-radius:18px;display:grid;place-items:center;padding:16px}.qrbox img{width:min(100%,260px);height:auto;display:block}.placeholder{color:#596071;text-align:center;font-size:13px;line-height:1.6}.placeholder b{display:block;font-size:44px;margin-bottom:8px;color:#aab1bf}
+    h2{font-size:21px;margin:0 0 12px}.instructions{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 18px}.instructions b{color:#e8ebf2}.actions{display:flex;flex-wrap:wrap;gap:10px}.btn{border:0;border-radius:12px;padding:13px 18px;font-weight:700;cursor:pointer;font-size:14px}.primary{background:var(--gold);color:#17130a}.secondary{background:#242b3d;color:#e9edf6;border:1px solid #353e54}.danger{background:#351b25;color:#ffabb0;border:1px solid #63303c}.btn:disabled{opacity:.45;cursor:not-allowed}
+    .notice{background:#191b22;border:1px solid #3d3540;border-radius:13px;padding:13px 15px;color:#b9b4bd;font-size:12px;line-height:1.6}.notice strong{color:#f2d18a}.footer{text-align:center;color:#687287;font-size:12px;margin-top:18px}.error{color:var(--red);font-size:13px;margin-top:12px;min-height:18px}
+    @media(max-width:620px){.content{grid-template-columns:1fr;gap:22px}.qrbox{min-height:260px;max-width:340px;width:100%;margin:auto}.statusrow{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header><div class="mark">✦</div><h1>DILSHAN <span>MD BOT</span></h1><p>Connect your own WhatsApp account with a private QR session.</p></header>
+    <section class="panel">
+      <div class="statusrow"><div><div class="statuslabel">YOUR CONNECTION</div><div id="status" class="status"><i class="dot"></i><span>Checking session…</span></div></div><div class="statuslabel">MULTI-USER · PRIVATE SESSION</div></div>
+      <div class="content">
+        <div class="qrbox" id="qrbox"><div class="placeholder"><b>▦</b>Your QR code will appear here.</div></div>
+        <div>
+          <h2>Link WhatsApp</h2>
+          <p class="instructions">1. Press <b>Generate QR</b>.<br>2. Open WhatsApp on your phone.<br>3. Go to <b>Linked devices → Link a device</b>.<br>4. Scan the QR code shown here.</p>
+          <div class="actions"><button class="btn primary" id="connect">Generate QR</button><button class="btn secondary" id="refresh" disabled>Refresh status</button><button class="btn danger" id="disconnect" disabled>Disconnect</button></div>
+          <div class="error" id="error" role="status"></div>
+        </div>
+      </div>
+      <div class="notice"><strong>Privacy & safety:</strong> Each browser receives a separate WhatsApp session. Do not share this browser profile or its access with anyone. Use responsibly and avoid unsolicited bulk messages.</div>
+    </section>
+    <div class="footer">DILSHAN MD BOT · Unofficial WhatsApp Web integration</div>
+  </main>
+<script>
+const statusEl=document.getElementById("status"),qrbox=document.getElementById("qrbox"),errorEl=document.getElementById("error"),connectBtn=document.getElementById("connect"),refreshBtn=document.getElementById("refresh"),disconnectBtn=document.getElementById("disconnect");
+let polling=null;
+async function api(path,method="GET"){const response=await fetch(path,{method,credentials:"same-origin",headers:method==="POST"?{"content-type":"application/json"}:undefined});const data=await response.json();if(!response.ok)throw new Error(data.error||"Request failed");return data}
+function render(data){
+ const state=data.status||"idle";statusEl.className="status "+(state==="connected"?"connected":state==="qr"?"qr":"");statusEl.innerHTML='<i class="dot"></i><span>'+({idle:"Not connected",connecting:"Starting connection…",qr:"Waiting for QR scan",connected:"WhatsApp connected",reconnecting:"Reconnecting…",logged_out:"Logged out",error:"Connection error"}[state]||state)+'</span>';
+ if(data.qr){qrbox.innerHTML="";const img=document.createElement("img");img.alt="Private WhatsApp pairing QR code";img.src=data.qr;qrbox.appendChild(img)}
+ else if(state==="connected"){qrbox.innerHTML='<div class="placeholder"><b>✓</b>WhatsApp connected'+(data.phone?'<br>+'+data.phone:"")+'</div>'}
+ else{qrbox.innerHTML='<div class="placeholder"><b>▦</b>'+ (state==="idle"?"Your QR code will appear here.":"Waiting for QR code…")+'</div>'}
+ connectBtn.disabled=["connecting","qr","connected","reconnecting"].includes(state);connectBtn.textContent=state==="logged_out"?"Generate new QR":"Generate QR";
+ refreshBtn.disabled=false;disconnectBtn.disabled=state==="idle";
+ errorEl.textContent=data.error||"";
+}
+async function poll(){try{render(await api("/api/status"))}catch(e){errorEl.textContent=e.message}}
+connectBtn.addEventListener("click",async()=>{connectBtn.disabled=true;errorEl.textContent="";try{render(await api("/api/connect","POST"));if(!polling)polling=setInterval(poll,2000)}catch(e){errorEl.textContent=e.message;connectBtn.disabled=false}});
+refreshBtn.addEventListener("click",poll);
+disconnectBtn.addEventListener("click",async()=>{disconnectBtn.disabled=true;try{render(await api("/api/disconnect","POST"));if(polling){clearInterval(polling);polling=null}}catch(e){errorEl.textContent=e.message}});
+(async()=>{try{render(await api("/api/session"));await poll()}catch(e){errorEl.textContent=e.message;connectBtn.disabled=true}})();
+</script>
+</body>
+</html>
