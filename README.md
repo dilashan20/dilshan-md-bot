@@ -33,7 +33,9 @@ No login means there is no account recovery. If a browser's cookies are cleared 
 1. Download this repository.
 2. Install dependencies with `npm install`.
 3. Copy `.env.example` to `.env` if you need custom settings.
-4. Start the server with `npm start`.
+4. Generate a random 32-byte key and encode it as 64 hexadecimal characters.
+5. Put that value in `SESSION_ENCRYPTION_KEY` in your private `.env` file or hosting secrets.
+6. Start the server with `npm start`.
 5. Open `http://localhost:3000` in a browser.
 
 ## Environment variables
@@ -45,6 +47,7 @@ No login means there is no account recovery. If a browser's cookies are cleared 
 | `PREFIX` | `.` | WhatsApp command prefix |
 | `SESSION_DIR` | `.sessions` | Private session storage directory |
 | `MAX_SESSIONS` | `100` | Maximum in-memory browser sessions |
+| `SESSION_ENCRYPTION_KEY` | Required | 64-character hex key used for AES-256-GCM auth encryption |
 
 ## Commands
 
@@ -67,13 +70,13 @@ No login means there is no account recovery. If a browser's cookies are cleared 
 - State-changing API requests require a matching same-origin Origin header, reject cross-site Fetch Metadata, and require JSON content type.
 - The server applies a basic per-IP new-session rate limit, a configurable in-memory session cap, security headers, and idle cleanup for inactive unconnected sessions.
 - Session metadata and live sockets are held in server memory. After a process restart, users must reopen the page; the server can reload their pairing credentials from persistent `.sessions` storage when they press Generate QR.
-- WhatsApp auth files created by the current Baileys multi-file auth helper are stored as files on the host disk and are not application-encrypted in this version. Use a private, access-controlled persistent volume; do not expose or back up this directory to public storage. Add encrypted auth storage and external abuse monitoring before a large public launch.
+- WhatsApp credentials and Signal keys are stored as individual AES-256-GCM encrypted records. The encryption key is supplied through `SESSION_ENCRYPTION_KEY`, never stored in the repository. Keep a secure backup of this key: losing it makes existing WhatsApp sessions unrecoverable. Rotating it requires a deliberate re-encryption migration; do not simply replace it.
 - The current rate limiter and session cap are process-local, not distributed. They are not sufficient protection for a horizontally scaled or high-traffic public service. Run one application instance until a shared session store and distributed limits are implemented.
 - Free hosts may sleep, restart, or lack persistent storage. Do not assume 24/7 availability without checking the provider's limits.
 
 ## Security and responsible use
 
-This is an early public beta foundation, not a hardened commercial multi-tenant service. Do not invite large numbers of users or connect a primary WhatsApp account until encrypted session storage, persistent shared limits, monitoring, and deployment security have been added and tested.
+This is an early public beta foundation, not a hardened commercial multi-tenant service. Do not invite large numbers of users or connect a primary WhatsApp account until persistent shared limits, monitoring, and deployment security have been added and tested.
 
 - Never commit `.env`, `.sessions/`, QR codes, or WhatsApp credentials.
 - Use a separate WhatsApp number where possible.
