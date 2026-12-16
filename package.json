@@ -1,0 +1,20 @@
+{
+  "name": "dilshan-md-bot",
+  "version": "1.0.0",
+  "description": "DILSHAN MD BOT - WhatsApp multi-device assistant",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js && node --check src/commands.js && node --check src/config.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "baileys": "7.2.3",
+    "dotenv": "^16.4.7",
+    "pino": "^9.6.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
