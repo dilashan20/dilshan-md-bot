@@ -63,12 +63,17 @@ No login means there is no account recovery. If a browser's cookies are cleared 
 - Set the start command to `npm start`.
 - Set `NODE_ENV=production` so the session cookie uses the `Secure` flag. Serve the site over HTTPS.
 - Mount persistent storage for `.sessions`. If the host loses this directory, users will need to pair their WhatsApp accounts again.
-- The anonymous browser session is held in a secure HttpOnly cookie. Do not share browser profiles or cookies.
-- This starter version keeps active session metadata in server memory. A process restart stops active sockets; users can reopen the site and press Generate QR to reconnect using their saved session files.
+- Browser sessions are identified by a random 256-bit ID in an HttpOnly, SameSite=Strict cookie. In production the cookie is marked Secure and the site must use HTTPS. Treat browser profiles and cookies as credentials.
+- State-changing API requests require a matching same-origin Origin header, reject cross-site Fetch Metadata, and require JSON content type.
+- The server applies a basic per-IP new-session rate limit, a configurable in-memory session cap, security headers, and idle cleanup for inactive unconnected sessions.
+- Session metadata and live sockets are held in server memory. After a process restart, users must reopen the page; the server can reload their pairing credentials from persistent `.sessions` storage when they press Generate QR.
+- WhatsApp auth files created by the current Baileys multi-file auth helper are stored as files on the host disk and are not application-encrypted in this version. Use a private, access-controlled persistent volume; do not expose or back up this directory to public storage. Add encrypted auth storage and external abuse monitoring before a large public launch.
+- The current rate limiter and session cap are process-local, not distributed. They are not sufficient protection for a horizontally scaled or high-traffic public service. Run one application instance until a shared session store and distributed limits are implemented.
 - Free hosts may sleep, restart, or lack persistent storage. Do not assume 24/7 availability without checking the provider's limits.
-- For a public launch, add stronger abuse prevention, monitoring, storage encryption, and operational limits before inviting large numbers of users.
 
 ## Security and responsible use
+
+This is an early public beta foundation, not a hardened commercial multi-tenant service. Do not invite large numbers of users or connect a primary WhatsApp account until encrypted session storage, persistent shared limits, monitoring, and deployment security have been added and tested.
 
 - Never commit `.env`, `.sessions/`, QR codes, or WhatsApp credentials.
 - Use a separate WhatsApp number where possible.
