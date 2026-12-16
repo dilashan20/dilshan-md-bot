@@ -68,6 +68,7 @@ function getSession(id) {
       socket: null,
       startPromise: null,
       reconnectTimer: null,
+      closing: false,
       lastActivity: Date.now()
     };
     sessions.set(id, session);
@@ -92,6 +93,7 @@ async function startUserBot(session) {
   }
 
   session.startPromise = (async () => {
+    session.closing = false;
     session.status = "connecting";
     session.qr = null;
     session.error = null;
@@ -136,6 +138,11 @@ async function startUserBot(session) {
       }
 
       if (connection === "close") {
+        if (session.closing) {
+          session.status = "idle";
+          session.socket = null;
+          return;
+        }
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         session.socket = null;
         session.qr = null;
@@ -193,6 +200,7 @@ async function startUserBot(session) {
 async function disconnectSession(session) {
   if (session.reconnectTimer) clearTimeout(session.reconnectTimer);
   session.reconnectTimer = null;
+  session.closing = true;
   const sock = session.socket;
   session.socket = null;
   session.qr = null;
@@ -262,6 +270,11 @@ const server = http.createServer(async (request, response) => {
       }
 
       if (url.pathname === "/api/connect" && method === "POST") {
+        if (session.status === "logged_out") {
+          await rm(path.resolve(config.sessionDir, session.id), { recursive: true, force: true });
+          session.status = "idle";
+          session.error = null;
+        }
         if (!["connecting", "qr", "connected", "reconnecting"].includes(session.status)) {
           await startUserBot(session);
         }
