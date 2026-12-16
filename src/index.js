@@ -199,6 +199,12 @@ async function startUserBot(session) {
 
   try {
     await session.startPromise;
+  } catch (error) {
+    session.status = "error";
+    session.socket = null;
+    session.qr = null;
+    session.error = "Could not start the WhatsApp connection. Please try again.";
+    throw error;
   } finally {
     session.startPromise = null;
   }
@@ -277,7 +283,9 @@ const server = http.createServer(async (request, response) => {
 
       if (method === "POST") {
         const originHeader = request.headers.origin;
-        if (!originHeader || new URL(originHeader).host !== request.headers.host) {
+        let originHost = "";
+        try { originHost = originHeader ? new URL(originHeader).host : ""; } catch {}
+        if (!originHost || originHost !== request.headers.host) {
           return sendJson(response, 403, { error: "A same-origin request is required." });
         }
         if (request.headers["sec-fetch-site"] === "cross-site") {
